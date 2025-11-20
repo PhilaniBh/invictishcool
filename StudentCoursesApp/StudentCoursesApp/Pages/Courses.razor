@@ -1,0 +1,79 @@
+﻿@page "/courses"
+@using Microsoft.EntityFrameworkCore
+@using StudentCoursesApp.Data
+@using StudentCoursesApp.Models
+@inject ApplicationDbContext Db
+
+<h3>Courses</h3>
+
+@if (courses == null)
+{
+    <p>Loading...</p>
+}
+else if (!courses.Any())
+{
+    <p>No courses found.</p>
+}
+else
+{
+    @foreach (var course in courses)
+    {
+        <div class="mb-3 p-2 border rounded">
+            <strong>Course: @course.Title</strong>
+            <span class="text-primary">
+                (Avg: @CalculateAverage(course).ToString("0.0"))
+            </span>
+
+            <div class="mt-1">
+                @foreach (var enrollment in course.Enrollments)
+                {
+                    <span>@enrollment.Student.Name (@enrollment.Grade)</span>
+                    @if (enrollment != course.Enrollments.Last())
+                    {
+                        <span> - </span>
+                    }
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Course> courses;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Load Courses + Enrollments + Students
+        courses = await Db.Courses
+            .Include(c => c.Enrollments)
+                .ThenInclude(e => e.Student)
+            .ToListAsync();
+    }
+
+    // Calculate average grade per course
+    private double CalculateAverage(Course course)
+    {
+        if (course.Enrollments == null || !course.Enrollments.Any())
+            return 0;
+
+        // Grade → numeric value
+        Dictionary<string, int> gradeValues = new()
+        {
+            { "A", 4 },
+            { "B", 3 },
+            { "C", 2 },
+            { "D", 1 },
+            { "F", 0 }
+        };
+
+        // Convert grades to numeric list
+        var numericGrades = course.Enrollments
+            .Where(e => gradeValues.ContainsKey(e.Grade))
+            .Select(e => gradeValues[e.Grade]);
+
+        if (!numericGrades.Any())
+            return 0;
+
+        return numericGrades.Average();
+    }
+}
